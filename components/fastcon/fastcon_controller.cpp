@@ -16,6 +16,14 @@ namespace fastcon {
 static const char *const TAG = "fastcon.controller";
 
 void FastconController::queueCommand(uint32_t light_id_, const std::vector<uint8_t> &data) {
+  // Chalet: fenetre de grace au boot. ESPHome reapplique l'etat des lampes au
+  // demarrage (write_state -> queueCommand). Fastcon etant sans retour, cela
+  // ecraserait l'etat physique reel des lampes. On ignore donc toute commande
+  // emise dans les 5 premieres secondes apres le boot.
+  if (millis() < 5000) {
+    ESP_LOGD(TAG, "Boot grace period active, dropping startup command for light %d", (int)light_id_);
+    return;
+  }
   std::lock_guard<std::mutex> lock(queue_mutex_);
   if (queue_.size() >= max_queue_size_) {
     ESP_LOGW(TAG, "Command queue full (size=%d), dropping command for light %d", (int)queue_.size(), (int)light_id_);
